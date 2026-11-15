@@ -60,3 +60,12 @@ uint32_t mbox_get_clock_rate(uint32_t clock_id) {
     uint32_t r[2];
     return (mbox_tag(0x00030002, q, 1, r, 2) == 0) ? r[1] : 0;
 }
+void mbox_debug_copy(uint32_t *out, uint32_t count)
+{
+    if (out == 0) return;
+
+    if (count > 8) count = 8;
+
+    for (uint32_t i = 0; i < count; i++)
+        out[i] = mbuf[i];
+}

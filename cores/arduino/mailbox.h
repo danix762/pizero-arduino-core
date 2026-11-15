@@ -14,6 +14,7 @@ uint32_t mbox_get_clock_rate(uint32_t clock_id);
 // Returns 0 on success, -1 on failure. Not safe to call from interrupt handlers.
 int mbox_tag(uint32_t tag, const uint32_t *req, uint32_t req_words,
              uint32_t *resp, uint32_t resp_words);
+void mbox_debug_copy(uint32_t *out, uint32_t count);
 
 #ifdef __cplusplus
 }
