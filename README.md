@@ -1,18 +1,37 @@
 # Bare-metal Arduino core for Raspberry Pi Zero (BCM2835)
 
-An experimental **Arduino core for the original Raspberry Pi Zero**. Sketches run directly on
-the BCM2835 with **no Linux and no RTOS**: write a normal Arduino sketch, click **Upload**, and
-the compiled sketch becomes the `kernel.img` that the Pi boots.
+**Run Arduino sketches directly on an original Raspberry Pi Zero—without Linux or an RTOS.**
+This experimental Arduino board core compiles a normal sketch into `kernel.img`, which the Pi's
+boot firmware loads on the BCM2835. It includes GPIO, PWM, I2C, SPI, UART, USB
+serial/keyboard/mouse, FatFs SD-card access, framebuffer graphics, VideoCore H.264
+decoding/rendering, and BCM2835-specific helpers.
 
-The core includes GPIO, PWM, I2C, SPI, UART, USB serial/keyboard/mouse, FatFs SD-card access,
-a framebuffer display API, VideoCore H.264 decoding/rendering, and BCM2835-specific helpers.
+This is **bare metal**, not a library for Raspberry Pi OS: there is no Linux desktop, shell, SSH,
+or scheduler underneath your sketch. Uploading currently copies `kernel.img` to an SD card on a
+Linux computer; you then move the card to the Pi.
 
-**Status: early alpha (`0.1.0`), developed and tested primarily on one board by one person.**
-Please back up important data and report what works and what does not.
-Releases and release notes are published on the
+> **Project status: early alpha (`0.1.0`).** Development and testing have primarily been on one
+> original Pi Zero by one person. Start with the examples, expect missing Arduino APIs, and back
+> up important SD-card data. Pi Zero W and Pi Zero 2 W are not validated.
+
+## Documentation
+
+**New here? Follow [Getting started](docs/getting-started.md).** It walks through packages,
+installation, card formatting, boot firmware, the first upload, Blink, and USB serial.
+
+| Guide | What it covers |
+|---|---|
+| [Documentation overview](docs/README.md) | How booting works, terminology, examples, and suggested learning path |
+| [Getting started](docs/getting-started.md) | Complete first-time installation and first sketch |
+| [SD cards and FatFs](docs/sd-card.md) | Safe formatter, two partitions, firmware, upload workflow, file read/write |
+| [Pins and peripherals](docs/peripherals.md) | Pin map, 3.3 V safety, GPIO, PWM, UART, I2C, SPI, USB, Display, extras |
+| [H.264 video](docs/video.md) | `ffmpeg` conversion, `VideoPlayback`, `VideoPlayer`, callbacks, limitations |
+| [Troubleshooting](docs/troubleshooting.md) | IDE, compiler, formatter, upload, boot, USB, SD, video, and wiring failures |
+
+Releases and release notes are on the
 [GitHub Releases page](https://github.com/danix762/pizero-arduino-core/releases).
 
-## Feature status
+## What works and what is still experimental
 
 | Feature | Current state |
 |---|---|
@@ -20,265 +39,137 @@ Releases and release notes are published on the
 | `millis` / `micros` / `delay`, `malloc` / `new`, global C++ constructors | Tested |
 | I2C | Tested with an LCD |
 | SPI0 | Loopback tested |
-| Hardware UART `Serial1` | Jumper loopback tested; not yet tested with a real adapter |
+| Hardware UART `Serial1` | Jumper loopback tested; no real adapter test yet |
 | SD card with FatFs | Read/write enabled; reads partly tested, writes lightly tested |
 | USB device: `Serial`, `Keyboard`, `Mouse` | Tested |
 | Background USB service (`USB_BG_ENABLE`) | Experimental and disabled by default |
-| `Display` framebuffer drawing and text | Available; some optional display functions are incomplete |
+| `Display` framebuffer drawing and text | Available; rotation/inversion/custom fonts are incomplete |
 | H.264 `VideoPlayer` | New and experimental; hardware decoding and rendering |
 | USB host | Not implemented/configured |
-| Pi Zero W / Pi Zero 2 W | Untested; only the original BCM2835 Pi Zero is currently targeted |
 | Windows/macOS build and upload tools | Not available yet |
+| Wi-Fi/Bluetooth and Pi Zero 2 W support | Not provided |
+
+“Tested” means tested on the limited hardware described above, not guaranteed compatibility with
+every device, card, or Arduino library.
 
 ## Quick start
 
-### 1. Requirements
+### 1. Install the prerequisites
 
-- Linux (the current build configuration, SD formatter, and upload tool are Linux-oriented)
-- Arduino IDE 2.x
-- The ARM bare-metal toolchain installed system-wide
-- An original Raspberry Pi Zero (BCM2835), a microSD card, and a card reader
-- A 1 GB or larger card is recommended; the formatter also works with sufficiently large smaller cards
-
-Install the toolchain and SD-formatting utilities:
+You need Linux, Arduino IDE 2.x, an ARM bare-metal toolchain, an original Pi Zero, and a microSD
+card/reader.
 
 **Debian / Ubuntu**
 
 ```bash
-sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi dosfstools fdisk curl
+sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi dosfstools fdisk curl git
 ```
 
 **Arch / Manjaro**
 
 ```bash
-sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib arm-none-eabi-binutils dosfstools util-linux curl
+sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib arm-none-eabi-binutils dosfstools util-linux curl git
 ```
 
 ### 2. Install the core
-
-Clone into the Arduino hardware directory:
 
 ```bash
 mkdir -p ~/Arduino/hardware/pizero
 git clone https://github.com/danix762/pizero-arduino-core.git ~/Arduino/hardware/pizero/bcm2835
 ```
 
-Alternatively, download a release and extract it so that `boards.txt` is directly inside
-`~/Arduino/hardware/pizero/bcm2835/`.
+Or extract a release so that `boards.txt` is directly inside
+`~/Arduino/hardware/pizero/bcm2835/`. Restart the IDE and select **Tools → Board → Raspberry Pi
+Zero Boards → Raspberry Pi Zero**.
 
-Restart the Arduino IDE, then select **Tools > Board > Raspberry Pi Zero**.
+### 3. Prepare the card
 
-### 3. Format and prepare the SD card
-
-> **Warning:** formatting erases the entire selected disk. Check the device carefully.
-> The script refuses partitions and the disk containing the running Linux root filesystem, but
-> no safety check can replace verifying that you selected the SD card.
-
-The interactive formatter creates both partitions used by this core:
+> **The formatter erases the entire selected disk.** Verify the device carefully.
 
 ```bash
 cd ~/Arduino/hardware/pizero/bcm2835
 sudo ./tools/format_sdcard.sh
 ```
 
-It lists whole-disk devices and asks which one to erase. You can also pass the device explicitly,
-replacing `/dev/sdX` with the **whole card device**, not `/dev/sdX1`:
-
-```bash
-sudo ./tools/format_sdcard.sh /dev/sdX
-```
-
-To inspect the selected device and planned layout without changing anything:
+This creates a 256 MiB `PIZEROBOOT` partition and a `PIZERODATA` partition using the remaining
+space. To preview without changing the card:
 
 ```bash
 ./tools/format_sdcard.sh --dry-run /dev/sdX
 ```
 
-The resulting layout is:
+Copy `bootcode.bin`, `start.elf`, and `fixup.dat` from the Raspberry Pi firmware repository, plus
+this core's `sdcard/config.txt`, onto `PIZEROBOOT`. The [Getting started guide](docs/getting-started.md#2-prepare-the-sd-card)
+shows the exact download commands and final file layout.
 
-| Partition | Size | Label | Purpose | FatFs path |
-|---|---:|---|---|---|
-| 1 | 256 MiB | `PIZEROBOOT` | Pi firmware, `config.txt`, and `kernel.img` | `0:` |
-| 2 | Remaining space | `PIZERODATA` | Sketch data and video files | `1:` |
+### 4. Upload Blink
 
-Both partitions are FAT32. A manually prepared card can use only partition 1 for basic sketches,
-but the `VideoPlayback` example requires partition 2.
-
-Next, download the Raspberry Pi boot firmware:
-
-```bash
-mkdir -p pi-firmware
-cd pi-firmware
-curl -LO https://github.com/raspberrypi/firmware/raw/master/boot/bootcode.bin
-curl -LO https://github.com/raspberrypi/firmware/raw/master/boot/start.elf
-curl -LO https://github.com/raspberrypi/firmware/raw/master/boot/fixup.dat
-```
-
-If a link fails, download the same files from the `boot/` directory of the
-[Raspberry Pi firmware repository](https://github.com/raspberrypi/firmware).
-
-Open/mount **`PIZEROBOOT`** and copy these files into its root directory:
-
-| File | Where it comes from |
-|---|---|
-| `bootcode.bin` | Raspberry Pi firmware repository |
-| `start.elf` | Raspberry Pi firmware repository |
-| `fixup.dat` | Raspberry Pi firmware repository |
-| `config.txt` | This core's `sdcard/config.txt` |
-| `kernel.img` | Created by the Arduino **Upload** button; do not download it |
-
-The supplied `config.txt` contains:
-
-```ini
-kernel=kernel.img
-force_turbo=1
-```
-
-`force_turbo=1` keeps the CPU and core clock at full speed. Several drivers read the core clock
-when they start, so it should not change while a sketch is running. Keep the boot firmware on
-`PIZEROBOOT`, not `PIZERODATA`.
-
-### 4. Upload and run
-
-1. Keep the prepared card mounted and open your sketch in the Arduino IDE.
-2. Click **Upload**. The upload tool finds a mounted Pi boot volume and copies `kernel.img` to it.
-3. Wait for `Upload complete`, safely eject the card, insert it into the Pi, and power the Pi.
-
-The upload script looks for a FAT volume containing Pi boot files. If both partitions are mounted,
-make sure the firmware and `config.txt` are on `PIZEROBOOT` so it selects the correct one.
-
-### 5. Blink the activity LED
-
-The original Pi Zero's green activity LED is on GPIO 47:
+Use this sketch; no external wiring is needed:
 
 ```cpp
 void setup() {
-  pinMode(47, OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(115200);
 }
 
 void loop() {
-  digitalWrite(47, HIGH);
+  digitalWrite(LED_BUILTIN, HIGH);
   delay(500);
-  digitalWrite(47, LOW);
+  digitalWrite(LED_BUILTIN, LOW);
   delay(500);
+  Serial.println("Hello from bare-metal Pi Zero!");
 }
 ```
 
-## Serial monitor over USB
+Keep `PIZEROBOOT` mounted and click **Upload**. After `Upload complete`, safely eject the card and
+move it to the Pi. Connect power to **PWR** and a data cable from your computer to **USB**, then
+open the new serial port in the Serial Monitor.
 
-Connect the Pi Zero's micro-USB port labelled **USB**, not **PWR**, to your PC. It appears as a
-USB serial device such as `/dev/ttyACM0`. Select that port in the IDE and open the Serial Monitor.
-The selected baud rate is ignored. `Serial` is USB serial; `Serial1` is the hardware UART.
+The upload button copies a file to the SD card; it does **not** flash the Pi over USB. See the
+[full first-upload walkthrough](docs/getting-started.md#5-upload-to-the-card).
 
-## SD-card access
+## Try the bundled examples
 
-The core uses FatFs directly; there is currently no Arduino `SD.h` compatibility wrapper.
-Include `ff.h` and use the FatFs API:
+Look under **File → Examples → BCM2835Extras**:
 
-```cpp
-#include "ff.h"
+- **BoardInfo** — board, firmware, memory, clock, temperature, and RNG information over USB serial
+- **SelfTest** — no-wiring checks for RNG, mailbox information, clocks, and watchdog behavior
+- **GpclkLoopback** — general-purpose clock test using one jumper as described in the sketch
+- **VideoPlayback** — experimental hardware playback of `1:/test.h264` on an HDMI display
 
-static FATFS fs;
+## Repository map
 
-void setup() {
-  Serial.begin(115200);
-  delay(1500);
-
-  if (f_mount(&fs, "0:", 1) == FR_OK) {
-    DIR dir;
-    FILINFO info;
-    if (f_opendir(&dir, "/") == FR_OK) {
-      while (f_readdir(&dir, &info) == FR_OK && info.fname[0]) {
-        Serial.println(info.fname);
-      }
-      f_closedir(&dir);
-    }
-  }
-}
-
-void loop() {}
-```
-
-Use `0:` for `PIZEROBOOT` and `1:` for `PIZERODATA`. Read and write APIs are enabled
-(`FF_FS_READONLY` is `0`). Reads use multi-block commands where possible; writes are currently
-single-block. Data transfers are CPU-polled rather than DMA-driven. FatFs is not configured for
-re-entrant access, and SD writes remain lightly tested—**back up any card you care about**.
-
-## H.264 video playback (experimental)
-
-The `VideoPlayer` API uses the VideoCore hardware decoder and renderer. Frames can instead be
-returned to a callback as planar I420 for custom processing. No ARM-side RGB conversion or
-framebuffer copy is needed when using the hardware renderer.
-
-The bundled example is at:
-
-```text
-libraries/BCM2835Extras/examples/VideoPlayback/VideoPlayback.ino
-```
-
-It expects a file named `test.h264` in the root of **`PIZERODATA`** (`1:/test.h264`). The input
-must be a **raw Annex-B H.264 elementary stream**, not an MP4/MKV container, and there is no audio
-playback. For example:
-
-```bash
-ffmpeg -i input.mp4 -c:v libx264 -profile:v baseline -pix_fmt yuv420p -an -f h264 test.h264
-```
-
-Copy the resulting `test.h264` to `PIZERODATA`, connect an HDMI display, and upload the example.
-Playback currently ignores mid-stream format changes. Blocking `play()` also does not service USB
-in the background; use the non-blocking `start()` / `update()` API if your sketch must continue
-other main-loop work during playback.
-
-## Pins and peripherals
-
-Pin numbers are **Broadcom GPIO numbers**, not physical header pin numbers.
-
-| Feature | Pins and notes |
+| Path | Purpose |
 |---|---|
-| Digital I/O | `pinMode`, `digitalWrite`, `digitalRead` on GPIO 0–53; normal header signals are GPIO 2–27 |
-| PWM | `analogWrite` on GPIO 12, 13, 18, 19; 12/18 and 13/19 share channels; about 1 kHz, 8-bit |
-| GPIO interrupts | `attachInterrupt` on GPIO 0–31; `RISING`, `FALLING`, `CHANGE` |
-| `Serial` | USB CDC serial |
-| `Serial1` | GPIO 14 = TX (header pin 8), GPIO 15 = RX (header pin 10), 3.3 V logic |
-| `Wire` | GPIO 2 = SDA, GPIO 3 = SCL |
-| `SPI` | GPIO 10 = MOSI, GPIO 9 = MISO, GPIO 11 = SCLK; drive chip select yourself with any suitable GPIO |
-| SD card | FatFs through `ff.h`; native BCM2835 EMMC driver, not SPI SD |
-| Display | `Display` provides a 32-bit framebuffer, drawing primitives, and fixed-font text |
-| USB | `Keyboard`, `Mouse`, and USB `Serial` |
+| `cores/arduino/` | Bare-metal runtime, Arduino APIs, drivers, FatFs, TinyUSB, display, and video stack |
+| `variants/pizero/` | Pi Zero pin definitions and linker script |
+| `libraries/BCM2835Extras/` | Board-specific helpers and example sketches |
+| `tools/format_sdcard.sh` | Guarded interactive two-partition SD formatter |
+| `tools/upload.sh` | Linux mounted-SD-card uploader |
+| `sdcard/config.txt` | Required Pi firmware boot configuration |
+| `docs/` | User guides and troubleshooting |
+| `boards.txt`, `platform.txt` | Arduino IDE board and build definitions |
 
-## BCM2835Extras library
+## Important limits
 
-Include the bundled extras library and use the global `BCM` object:
+- GPIO is **3.3 V only**; never connect 5 V signals or 5 V I2C pull-ups directly.
+- SD writes are lightly tested. Reads can be multi-block; writes are single-block and all SD data
+  movement is currently CPU-polled.
+- Video accepts raw Annex-B H.264 only: no MP4/MKV demuxing, audio, or mid-stream format changes.
+- Blocking video playback does not service normal USB processing; use the non-blocking API when
+  other main-loop work must continue.
+- There is no `SD.h` wrapper, ADC/`analogRead`, or general Arduino-library compatibility guarantee.
+- Only the original BCM2835 Pi Zero is targeted. USB host and other Pi Zero variants remain
+  unimplemented or unvalidated.
+- If a sketch crashes, the core attempts a USB-serial fault report and activity-LED indication,
+  but early boot failures can occur before diagnostics are available.
 
-```cpp
-#include <BCM2835Extras.h>
-```
+## Getting help and contributing
 
-| Feature | Calls |
-|---|---|
-| Hardware random numbers (not for cryptography) | `BCM.random32()`, `BCM.randomBytes()`, `BCM.randomRead()` |
-| Watchdog and reset | `BCM.watchdogStart(ms)`, `BCM.watchdogFeed()`, `BCM.watchdogStop()`, `BCM.reset()` |
-| Firmware and board information | `BCM.firmwareRevision()`, `BCM.boardName()`, `BCM.boardRevision()`, `BCM.serialNumber()` |
-| Memory and temperature | `BCM.armMemoryBytes()`, `BCM.gpuMemoryBytes()`, `BCM.temperatureC()` |
-| Clock query/control | `BCM.clockHz(id)`, `BCM.setClockHz(id, hz)` |
-| General-purpose clock output | `BCM.gpclkStart(pin, hz)`, `BCM.gpclkStop(pin)` on GPIO 4, 5, 6, or 20 |
-
-Examples: **BoardInfo**, **SelfTest** (no wiring), **GpclkLoopback** (one jumper), and
-**VideoPlayback**. The extras library is new and lightly tested.
-
-Changing CORE, EMMC, or UART clocks while SPI, I2C, SD, or UART is active can break those drivers.
-
-## Safety and known limitations
-
-- GPIO is **3.3 V only**. Never connect 5 V signals directly, including pull-ups on some 5 V I2C modules.
-- SD writes can corrupt a card if interrupted or used incorrectly. Back up important data.
-- The SD driver is polled; reads are multi-block, writes are single-block, and there is no DMA pipeline yet.
-- The video stack is experimental and currently handles raw H.264 video only—no container demuxing or audio.
-- USB host mode is not configured. Optional background USB servicing is experimental and off by default.
-- Display rotation is only stored, while inversion and custom-font support are currently stubs.
-- Many standard Arduino helper functions and libraries are still missing.
-- Only the original Pi Zero has been tried. There are no Wi-Fi or Bluetooth drivers.
-- If a program crashes, the core attempts to print a crash report over USB serial and blink the activity LED.
+Check [Troubleshooting](docs/troubleshooting.md), then open a
+[GitHub issue](https://github.com/danix762/pizero-arduino-core/issues) with your board model, core
+commit, compiler version, minimal sketch, expected/actual behavior, and relevant logs. Hardware
+test reports—successful or unsuccessful—are especially useful at this stage.
 
 ## License
 
