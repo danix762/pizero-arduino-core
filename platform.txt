@@ -47,7 +47,17 @@ recipe.hooks.objcopy.postobjcopy.1.pattern=cp "{build.path}/{build.project_name}
 recipe.size.pattern="{compiler.path}{compiler.size.cmd}" -A "{build.path}/{build.project_name}.elf"
 recipe.size.regex=^(?:\.text|\.data|\.rodata)\s+([0-9]+)
 
-# Upload tool (name must match boards.txt: pizero.upload.tool=sdcard)
+# Default USB upload tool (name matches pizero.upload.tool=usbstage).
+# Select the Pi Zero CDC serial port in the IDE or pass -p with arduino-cli.
+tools.usbstage.path={runtime.platform.path}/tools
+tools.usbstage.cmd=usb_stage.py
+tools.usbstage.cmd.linux=usb_stage.py
+
+tools.usbstage.upload.params.verbose=--verbose
+tools.usbstage.upload.params.quiet=
+tools.usbstage.upload.pattern="{path}/{cmd}" --port "{serial.port}" {upload.params.verbose} "{build.path}/kernel.img"
+
+# Manual mounted-SD recovery uploader remains available as tools/upload.sh.
 tools.sdcard.path={runtime.platform.path}/tools
 tools.sdcard.cmd=upload.sh
 tools.sdcard.cmd.linux=upload.sh

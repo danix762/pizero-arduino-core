@@ -16,8 +16,22 @@ readonly SECTOR_SIZE=512
 readonly BOOT_SIZE_SECTORS=$((BOOT_SIZE_MIB * 1024 * 1024 / SECTOR_SIZE))
 readonly DATA_START_SECTOR=$((BOOT_START_SECTOR + BOOT_SIZE_SECTORS))
 
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+CORE_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
+readonly FIRST_BOOT_KERNEL="$CORE_DIR/sdcard/kernel.img"
+readonly BOOT_CONFIG="$CORE_DIR/sdcard/config.txt"
+
 DRY_RUN=0
 DEVICE=""
+TEMP_MOUNT=""
+
+cleanup() {
+    if [[ -n "$TEMP_MOUNT" ]]; then
+        umount -- "$TEMP_MOUNT" >/dev/null 2>&1 || true
+        rmdir -- "$TEMP_MOUNT" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
 
 usage() {
     cat <<'EOF'
@@ -29,6 +43,9 @@ Usage:
 Creates two FAT32 partitions on the selected WHOLE DISK:
   1. PIZEROBOOT  256 MiB          Pi firmware, config.txt, kernel.img
   2. PIZERODATA  remaining space  sketch files and H.264 video
+
+Also installs config.txt and a prebuilt first-boot Blink kernel.img with USB
+upload support, and verifies both copied files byte-for-byte.
 
 WARNING: every partition and all data on the selected disk will be erased.
 Use /dev/sdX or /dev/mmcblkX, NOT a partition such as /dev/sdX1.
@@ -73,7 +90,7 @@ while (($#)); do
     shift
 done
 
-for command_name in lsblk findmnt sfdisk mkfs.vfat umount readlink; do
+for command_name in lsblk findmnt sfdisk mkfs.vfat mount umount readlink cmp mktemp; do
     command -v "$command_name" >/dev/null 2>&1 || \
         fail "required command not found: $command_name"
 done
@@ -81,6 +98,10 @@ done
 if (( ! DRY_RUN )) && (( EUID != 0 )); then
     fail "formatting requires root; rerun with sudo (or use --dry-run)"
 fi
+
+[[ -s "$FIRST_BOOT_KERNEL" ]] || \
+    fail "first-boot kernel is missing: $FIRST_BOOT_KERNEL"
+[[ -f "$BOOT_CONFIG" ]] || fail "boot configuration is missing: $BOOT_CONFIG"
 
 if [[ -z "$DEVICE" ]]; then
     printf '\nWhole-disk devices detected on this computer:\n\n'
@@ -132,9 +153,12 @@ if (( DRY_RUN )); then
 
 Dry run only; no changes were made.
 The real run would unmount filesystems on $DEVICE, write this MBR layout,
-and run:
+run:
   mkfs.vfat -F 32 -n PIZEROBOOT $BOOT_PARTITION
   mkfs.vfat -F 32 -n PIZERODATA $DATA_PARTITION
+and then install and verify:
+  $FIRST_BOOT_KERNEL -> PIZEROBOOT/kernel.img
+  $BOOT_CONFIG -> PIZEROBOOT/config.txt
 EOF
     exit 0
 fi
@@ -183,16 +207,47 @@ mkfs.vfat -F 32 -n PIZEROBOOT "$BOOT_PARTITION"
 printf 'Formatting %s as PIZERODATA...\n' "$DATA_PARTITION"
 mkfs.vfat -F 32 -n PIZERODATA "$DATA_PARTITION"
 sync
+if command -v udevadm >/dev/null 2>&1; then
+    udevadm settle
+fi
+
+# Install a known-good responsive sketch so the card can boot directly into
+# USB upload mode. Use an existing desktop mount when available; otherwise
+# mount temporarily and guarantee cleanup through the EXIT trap.
+BOOT_MOUNT=$(findmnt -rn -S "$BOOT_PARTITION" -o TARGET 2>/dev/null || true)
+BOOT_MOUNT=${BOOT_MOUNT%%$'\n'*}
+if [[ -z "$BOOT_MOUNT" ]]; then
+    TEMP_MOUNT=$(mktemp -d /tmp/pizero-first-boot.XXXXXX)
+    mount -- "$BOOT_PARTITION" "$TEMP_MOUNT"
+    BOOT_MOUNT="$TEMP_MOUNT"
+fi
+
+printf 'Installing first-boot Blink kernel and config.txt...\n'
+cp -- "$FIRST_BOOT_KERNEL" "$BOOT_MOUNT/kernel.img"
+cp -- "$BOOT_CONFIG" "$BOOT_MOUNT/config.txt"
+cmp -- "$FIRST_BOOT_KERNEL" "$BOOT_MOUNT/kernel.img"
+cmp -- "$BOOT_CONFIG" "$BOOT_MOUNT/config.txt"
+sync
+
+if [[ -n "$TEMP_MOUNT" ]]; then
+    umount -- "$TEMP_MOUNT"
+    rmdir -- "$TEMP_MOUNT"
+    TEMP_MOUNT=""
+fi
 
 cat <<'EOF'
 
 SD card formatted successfully.
+Installed and verified config.txt and the first-boot Blink kernel.img.
 
 Next steps:
-  1. Open/mount PIZEROBOOT and copy bootcode.bin, start.elf, fixup.dat,
-     and this project's sdcard/config.txt onto it.
-  2. Use Arduino Upload to add kernel.img to PIZEROBOOT.
-  3. Put optional sketch data on PIZERODATA. The VideoPlayback example
+  1. Open/mount PIZEROBOOT and copy bootcode.bin, start.elf, and fixup.dat
+     onto it. config.txt and kernel.img are already installed.
+  2. Boot the card in the Pi Zero. The activity LED should blink and the
+     default USB upload service should be ready.
+  3. Select Tools > Upload Method > USB (verified) in the Arduino IDE to
+     upload your own sketch. Verified uploads reset automatically.
+  4. Put optional sketch data on PIZERODATA. The VideoPlayback example
      expects test.h264 in its root directory.
-  4. Safely eject the card before moving it to the Pi Zero.
+  5. Safely eject the card before moving it to the Pi Zero.
 EOF

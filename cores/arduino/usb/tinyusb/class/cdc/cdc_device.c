@@ -183,6 +183,11 @@ bool tud_cdc_n_peek(uint8_t itf, uint8_t *chr) {
   return tu_edpt_stream_peek(&_cdcd_itf[itf].rx_stream, chr);
 }
 
+uint32_t tud_cdc_n_peek_n(uint8_t itf, void *buffer, uint32_t n) {
+  TU_VERIFY(itf < CFG_TUD_CDC, 0);
+  return tu_fifo_peek_n(&_cdcd_itf[itf].rx_stream.ff, buffer, (uint16_t)n);
+}
+
 void tud_cdc_n_read_flush(uint8_t itf) {
   TU_VERIFY(itf < CFG_TUD_CDC, );
   cdcd_interface_t *p_cdc = &_cdcd_itf[itf];

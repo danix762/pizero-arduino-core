@@ -1,15 +1,19 @@
 #pragma once
 #include <stdint.h>
 
-// 0 = USB is serviced only from delay()/loop() (the original behaviour)
-// 1 = USB is also serviced by a 1 kHz timer interrupt.
-//     Set to 1 ONLY after "UsbGuard g;" is the first line of every public USB method
-//     (USBSerial, Keyboard, Mouse).
-#define USB_BG_ENABLE     0
+// 1 = TinyUSB is also serviced by a 1 kHz timer interrupt (default).
+// This interrupt handles USB transport only. FatFs, SD writes, and kernel
+// activation always remain in main context. UsbGuard prevents public USB
+// calls from overlapping the interrupt service.
+#ifndef USB_BG_ENABLE
+#define USB_BG_ENABLE     1
+#endif
 
-// 1 = delay() and the main loop also service USB.
-// Set to 0 once the background service is proven, so only the timer services USB.
+// 1 = delay(), the main loop, and blocking video playback also service USB.
+// Keeping both paths enabled is intentional; override only for testing.
+#ifndef USB_MAIN_SERVICE
 #define USB_MAIN_SERVICE  1
+#endif
 
 #ifdef __cplusplus
 extern "C" {

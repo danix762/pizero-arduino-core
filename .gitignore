@@ -3,6 +3,7 @@
 *.elf
 *.bin
 *.img
+!sdcard/kernel.img
 *.hex
 .cache/
 *.disabled

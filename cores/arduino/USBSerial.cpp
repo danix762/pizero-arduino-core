@@ -20,6 +20,13 @@ int USBSerial::peek() {
     return tud_cdc_peek(&c) ? (int) c : -1;
 }
 
+size_t USBSerial::peek(uint8_t *buffer, size_t n) {
+    UsbGuard g;
+    usb_task();
+    if (!buffer || n == 0) return 0;
+    return tud_cdc_peek_n(buffer, n);
+}
+
 int USBSerial::availableForWrite() { UsbGuard g; return (int) tud_cdc_write_available(); }
 
 USBSerial::operator bool() { UsbGuard g; usb_task(); return tud_cdc_connected(); }

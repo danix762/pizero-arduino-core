@@ -115,6 +115,9 @@ void tud_cdc_n_read_flush(uint8_t itf);
 // Get a byte from FIFO without removing it
 bool tud_cdc_n_peek(uint8_t itf, uint8_t* ui8);
 
+// Read up to n bytes from FIFO without removing them (Pi Zero core extension)
+uint32_t tud_cdc_n_peek_n(uint8_t itf, void* buffer, uint32_t n);
+
 // Write bytes to TX FIFO, data may remain in the FIFO for a while
 uint32_t tud_cdc_n_write(uint8_t itf, void const* buffer, uint32_t bufsize);
 
@@ -221,6 +224,10 @@ TU_ATTR_ALWAYS_INLINE static inline void tud_cdc_read_flush(void) {
 
 TU_ATTR_ALWAYS_INLINE static inline bool tud_cdc_peek(uint8_t* ui8) {
   return tud_cdc_n_peek(0, ui8);
+}
+
+TU_ATTR_ALWAYS_INLINE static inline uint32_t tud_cdc_peek_n(void* buffer, uint32_t n) {
+  return tud_cdc_n_peek_n(0, buffer, n);
 }
 
 TU_ATTR_ALWAYS_INLINE static inline uint32_t tud_cdc_write_char(char ch) {

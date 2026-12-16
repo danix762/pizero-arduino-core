@@ -2,10 +2,17 @@
 
 menu.cpu=CPU Speed
 menu.opt=Optimization
+menu.method=Upload Method
 
 pizero.name=Raspberry Pi Zero
-pizero.upload.tool=sdcard
-pizero.upload.protocol=sdcard
+pizero.upload.tool=usbstage
+pizero.upload.protocol=cdc
+pizero.menu.method.usb=USB (verified)
+pizero.menu.method.usb.upload.tool=usbstage
+pizero.menu.method.usb.upload.protocol=cdc
+pizero.menu.method.sdcard=SD Card (recovery/first upload)
+pizero.menu.method.sdcard.upload.tool=sdcard
+pizero.menu.method.sdcard.upload.protocol=sdcard
 pizero.upload.maximum_size=1048576
 pizero.upload.maximum_data_size=524288000
 
@@ -16,7 +23,10 @@ pizero.build.core=arduino
 pizero.build.variant=pizero
 pizero.build.architecture=arm
 
-# Correctly mapped optimization menu items
+# Optimization menu items. Keep os first as the default and accept the
+# explicit FQBN option pizero:bcm2835:pizero:opt=os used by the IDE/CLI.
+pizero.menu.opt.os=Small (-Os)
+pizero.menu.opt.os.build.flags.optimize=-Os
 pizero.menu.opt.o2=Fastest (-O2)
 pizero.menu.opt.o2.build.flags.optimize=-O2
 pizero.menu.opt.o0=Debug (-O0)

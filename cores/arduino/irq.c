@@ -72,7 +72,7 @@ void irq_init(void) {
     GPEDS1 = 0xFFFFFFFFu;
 
     // Stack pointers for IRQ, abort and undefined modes
-    uint32_t irq_top = (uint32_t)&irq_stack[STACK_WORDS];
+    uint32_t irq_top = (uint32_t)&irq_stack[IRQ_STACK_WORDS];
     uint32_t abt_top = (uint32_t)&abt_stack[STACK_WORDS];
     uint32_t und_top = (uint32_t)&und_stack[STACK_WORDS];
     __asm__ volatile(

@@ -54,6 +54,8 @@ The real formatter:
 4. Unmounts mounted filesystems belonging to the selected card
 5. Writes the two-partition MBR layout
 6. Formats and labels both partitions FAT32
+7. Mounts `PIZEROBOOT`, installs `config.txt` and the first-boot Blink `kernel.img`, and verifies
+   both copies byte-for-byte with `cmp`
 
 The safety checks reduce mistakes but cannot guarantee that the selected disk is the intended one.
 
@@ -70,14 +72,15 @@ curl -LO https://github.com/raspberrypi/firmware/raw/master/boot/start.elf
 curl -LO https://github.com/raspberrypi/firmware/raw/master/boot/fixup.dat
 ```
 
-Copy the downloads and this core's [`sdcard/config.txt`](../sdcard/config.txt) to the root of
-**`PIZEROBOOT`**. The initial root directory should contain:
+Copy the downloads to the root of **`PIZEROBOOT`**. The formatter already installed `config.txt`
+and a first-boot Blink `kernel.img`. The initial root directory should contain:
 
 ```text
 bootcode.bin
 start.elf
 fixup.dat
 config.txt
+kernel.img
 ```
 
 The supplied configuration is:
@@ -90,15 +93,17 @@ force_turbo=1
 `kernel=kernel.img` tells the firmware which executable to load. `force_turbo=1` keeps clocks
 stable for drivers that measure the core clock during initialization.
 
-After the first Arduino upload, `kernel.img` will also be present. It is your compiled sketch, not
-a generic file that should be downloaded separately.
+The bundled `kernel.img` comes from [`sdcard/first_boot.ino`](../sdcard/first_boot.ino). It blinks
+and keeps USB upload available, so the first custom upload can use USB immediately. Later uploads
+replace it with your compiled sketch and preserve the previous file as `kernel.img.bak`.
 
 ## Manually prepared cards
 
 You can use another partitioning tool if you prefer:
 
 - Use an MBR/DOS partition table.
-- Make partition 1 FAT32 and place the boot files in its root.
+- Make partition 1 FAT32 and place the three firmware files plus `config.txt` in its root.
+- Add the bundled `sdcard/kernel.img` or upload another kernel before the first boot.
 - Make partition 2 FAT32 if you need FatFs volume `1:`.
 - The core's low-level disk interface expects 512-byte sectors.
 - Basic examples can work with only partition 1; `1:/...` and the video example cannot.
@@ -106,14 +111,23 @@ You can use another partitioning tool if you prefer:
 The boot ROM's requirements are separate from FatFs's optional exFAT support. Use FAT32 for the
 boot partition as described here.
 
-## Everyday upload workflow
+## SD-card upload workflow (first upload and recovery)
+
+USB is the default upload method after a compatible core is running; see
+[USB kernel upload](usb-kernel-staging.md). Newly formatted cards already include a compatible
+first-boot image. Use this SD workflow when replacing that image manually or when the current
+kernel cannot service USB:
 
 1. Insert the card into your computer.
 2. Mount/open `PIZEROBOOT`.
-3. Click **Upload** in the Arduino IDE.
-4. The upload script searches mounted FAT filesystems for Pi boot files and copies `kernel.img`.
-5. Wait for `Upload complete` and `sync` to finish.
-6. Safely eject the card before physically removing it.
+3. Select **Tools → Upload Method → SD Card (recovery/first upload)**.
+4. Click **Upload** in the Arduino IDE.
+5. The upload script searches mounted FAT filesystems for Pi boot files and copies `kernel.img`.
+6. Wait for `Upload complete` and `sync` to finish.
+7. Safely eject the card before physically removing it.
+
+Unlike verified USB upload, this direct copy does not create `kernel.img.bak`. Preserve your own
+known-good kernel before using it if recovery matters.
 
 If several Pi boot cards are mounted, the uploader can choose the first matching one. Remove or
 unmount cards you are not using. Do not store `config.txt` on `PIZERODATA`; that can make a data
@@ -153,7 +167,9 @@ void loop() {}
 ```
 
 The final `1` in `f_mount()` requests immediate initialization. Keep the `FATFS` object alive for
-as long as the volume is mounted; a static or global object is appropriate.
+as long as the volume is mounted; a static or global object is appropriate. The default USB upload
+service does not mount volume `0:` until an upload starts, but it owns that volume during the
+transfer—do not upload while your sketch is actively using its own mount of `PIZEROBOOT`.
 
 ## Write and read a small file
 

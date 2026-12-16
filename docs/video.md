@@ -114,9 +114,11 @@ bool ok = player.play(source);
 `play()` feeds the complete stream, waits for it to finish, tears down the decoder/renderer, and
 returns whether `error()` is `ErrNone`. Rewind or reopen the source before playing it again.
 
-Blocking playback busy-loops inside `update()`. It does not return to the core's main loop and does
-not service normal USB serial/HID processing. Use the non-blocking API if other main-loop work must
-continue.
+Blocking playback loops inside `update()`, so it does not return to your sketch's main loop. The
+core explicitly services normal USB and USB kernel uploads between playback updates and during the
+short shutdown/drain waits. Interrupt-driven TinyUSB servicing is also enabled by default. FatFs,
+SD writes, and activation remain in main context. Use the non-blocking API when your own application
+logic must continue during playback.
 
 ### Non-blocking playback
 
@@ -184,8 +186,9 @@ Call `setFrameCallback(nullptr, nullptr)` before the next playback to return to 
 - **Wrong speed:** set `player.setFrameRate(num, den)` explicitly.
 - **VideoCore/link/allocation failure:** run **BoardInfo** and record ARM/GPU memory, firmware, and
   board details for an issue report. There is not yet a universally validated `gpu_mem` setting.
-- **USB serial stops during blocking playback:** expected with the current busy-loop design; use
-  non-blocking playback for interactive sketches.
+- **USB serial or upload stalls during playback:** update to a core with playback USB hooks, then
+  check for other blocking code before/after `play()`. Your own loop still cannot run until blocking
+  playback returns; use non-blocking playback for interactive application logic.
 - **Format changes in the middle of a clip:** not supported; normalize the clip with `ffmpeg`.
 
 See [Troubleshooting](troubleshooting.md) for boot, upload, SD, and USB checks.

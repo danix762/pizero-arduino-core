@@ -9,6 +9,7 @@ public:
     int    available();
     int    read();
     int    peek();
+    size_t peek(uint8_t *buffer, size_t n); // non-consuming multi-byte peek
     void   flush();
     int    availableForWrite();
     operator bool();

@@ -14,7 +14,9 @@ If this is your first time using the core, follow the guides in this order:
 3. **[Pins and peripherals](peripherals.md)** — GPIO numbering, wiring safety, UART, I2C, SPI,
    USB, display, and BCM2835 extras.
 4. **[H.264 video](video.md)** — optional experimental VideoCore decoding and rendering.
-5. **[Troubleshooting](troubleshooting.md)** — what to check when the IDE, card, USB, SD, or video
+5. **[USB kernel upload](usb-kernel-staging.md)** — default background USB uploads with SD
+   read-back verification, backup, activation, and automatic reset.
+6. **[Troubleshooting](troubleshooting.md)** — what to check when the IDE, card, USB, SD, or video
    does not work.
 
 ## What “bare metal” means here
@@ -40,9 +42,12 @@ There is no Linux command line, SSH, package manager, desktop, or process schedu
 sketch. A crash or infinite loop can stop the whole program. Returning from `loop()` is normal;
 the core calls it repeatedly.
 
-**Uploading currently means copying `kernel.img` to a mounted SD card, then moving that card to
-the Pi.** It is not USB flashing. Every sketch update normally requires another card copy/eject
-cycle.
+**USB is the default upload method for cores that include the background service.** The service
+verifies the new file, preserves the previous kernel as `kernel.img.bak`, activates the upload,
+and resets into it automatically. For the first upload or a broken
+sketch, select the **SD Card (recovery/first upload)** method and copy `kernel.img` to a mounted
+card as before. Newly formatted cards already include a responsive Blink image, so their first
+custom upload can use USB immediately.
 
 ## Words used in the guides
 
@@ -68,6 +73,7 @@ In the Arduino IDE, look under **File → Examples → BCM2835Extras**:
 | **SelfTest** | Check RNG, mailbox information, clocks, and watchdog behavior | USB serial; no wiring |
 | **GpclkLoopback** | Exercise general-purpose clock output | One jumper, as described in the sketch |
 | **VideoPlayback** | Decode and display `1:/test.h264` repeatedly | HDMI display and second SD partition |
+| **KernelStaging** | Check the default background USB upload service | USB serial and host Python/pyserial |
 
 The Blink sketch in [Getting started](getting-started.md) needs no external wiring because it uses
 the Pi Zero's on-board activity LED.

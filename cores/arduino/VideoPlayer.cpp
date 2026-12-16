@@ -1,7 +1,16 @@
 #include "VideoPlayer.h"
 #include "VcLog.h"
+#include "usb_bg.h"
+#include "usb_staging.h"
 #include <Arduino.h>
 #include <string.h>
+
+// Blocking playback must not hide USB serial or the cooperative kernel upload
+// service. SD/FatFs work stays here in main context, never in the USB IRQ.
+static void serviceUsbDuringPlayback() {
+    usb_service_main();
+    usb_kernel_staging_service();
+}
 
 VideoPlayer::VideoPlayer()
     : mmal_(link_), decoder_(mmal_), renderer_(mmal_),
@@ -205,9 +214,15 @@ void VideoPlayer::stop() {
 
     // Let the firmware hand buffers back and finish its transfers.
     uint32_t t = millis();
-    while (millis() - t < 300) mmal_.poll();
+    while (millis() - t < 300) {
+        mmal_.poll();
+        serviceUsbDuringPlayback();
+    }
     t = millis();
-    while (millis() - t < 1000 && !mmal_.bulkIdle()) mmal_.poll();
+    while (millis() - t < 1000 && !mmal_.bulkIdle()) {
+        mmal_.poll();
+        serviceUsbDuringPlayback();
+    }
 
     renderer_.destroy();
     decoder_.destroy();
@@ -217,7 +232,7 @@ void VideoPlayer::stop() {
 
 bool VideoPlayer::play(ByteSource &source) {
     if (!start(source)) return false;
-    while (update()) { }
+    while (update()) serviceUsbDuringPlayback();
     stop();
     return err_ == ErrNone;
 }

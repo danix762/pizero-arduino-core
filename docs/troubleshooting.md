@@ -42,6 +42,11 @@ Copy the first real compiler/linker error, not only the final “compilation fai
 - **`required command not found`:** install the packages from Getting started.
 - **`formatting requires root`:** use `sudo`, or use `--dry-run` for a read-only preview.
 - **`not a block device`:** check the path with `lsblk`.
+- **`first-boot kernel is missing`:** restore `sdcard/kernel.img` (and its source
+  `sdcard/first_boot.ino`) from the core package before formatting.
+- **Mount/copy/compare error after formatting:** the partitions were created, but the first-boot
+  files may not be installed. Reinsert the card, mount `PIZEROBOOT`, and copy `sdcard/kernel.img`
+  and `sdcard/config.txt` manually before checking them with `cmp`.
 - **`not a whole disk`:** you supplied a partition such as `/dev/sdb1`; use `/dev/sdb`.
 - **Root-filesystem refusal:** do not override it. That disk is running your Linux system.
 - **Unsure which device is the card:** stop before confirmation, remove/reinsert the card, and
@@ -56,7 +61,19 @@ Use the preview before the real command:
 Once the real partition-table write has begun, treat the old contents as lost. Do not experiment
 with a disk whose data you need.
 
-## The upload tool cannot find the SD card
+## USB upload does not start or complete
+
+- Select **Tools → Upload Method → USB (verified)** and the Pi's actual CDC serial port.
+- Close other programs holding that port and install pyserial for the Python running the tool.
+- Use a responsive sketch: upload handling runs between `loop()` calls and inside `delay()`.
+- If the current kernel is crashed or cannot service USB, select **SD Card (recovery/first upload)**.
+- A verified upload activates `kernel.img` and resets automatically; wait for USB to re-enumerate.
+- If activation may have begun, inspect `kernel.img` and `kernel.img.bak` before rebooting.
+
+See [USB kernel upload](usb-kernel-staging.md) for success output, backup behavior, direct CLI
+usage, and recovery from a failed activation.
+
+## The SD upload tool cannot find the SD card
 
 The uploader searches mounted FAT filesystems for at least one of `bootcode.bin`, `start.elf`, or
 `config.txt`.
@@ -85,9 +102,11 @@ Start with the simplest checks:
 - Confirm this is an **original BCM2835 Pi Zero**, not a Pi Zero 2 W or another Pi model.
 - Verify `bootcode.bin`, `start.elf`, `fixup.dat`, `config.txt`, and `kernel.img` on partition 1.
 - Confirm `config.txt` contains `kernel=kernel.img` and `force_turbo=1`.
-- Re-upload the known-simple Blink sketch rather than testing a large sketch first.
+- Use **SD Card (recovery/first upload)** to restore the known-simple Blink sketch rather than
+  testing a large sketch first. If USB activation just ran, `kernel.img.bak` may contain the
+  previous working kernel.
 - Try a reliable power supply and a known-good card/reader.
-- Ensure the card was safely ejected after upload.
+- After an SD-card upload, ensure the card was safely ejected.
 
 If the Pi itself is suspect, test it separately with a known-good Raspberry Pi OS card. Keep that
 card separate from your bare-metal test card so you do not erase your only working installation.
@@ -108,8 +127,10 @@ before USB or fault reporting is available.
 
 The USB baud setting is ignored. You do not need a GPIO USB-serial adapter for `Serial`.
 
-Normal USB processing runs between `loop()` calls and during `delay()`. A long busy loop or
-blocking `VideoPlayer::play()` can starve it. Test a minimal sketch with a responsive `loop()`.
+Normal USB processing runs between `loop()` calls, during `delay()`, inside blocking
+`VideoPlayer::play()`, and in the default 1 kHz TinyUSB interrupt. Other long busy loops can still
+starve main-context upload handling. Test a minimal sketch with a responsive `loop()` if stalls
+continue.
 
 ## SD mounting or file access fails
 
