@@ -3,6 +3,10 @@
 These guides explain how to install, boot, use, and troubleshoot the bare-metal Arduino core for
 the **original Raspberry Pi Zero (BCM2835)**.
 
+Current documented release: **v0.2.0-alpha** — see the
+[release notes](../RELEASE_NOTES.md) and
+[GitHub release](https://github.com/danix762/pizero-arduino-core/releases/tag/v0.2.0-alpha).
+
 ## Start here
 
 If this is your first time using the core, follow the guides in this order:

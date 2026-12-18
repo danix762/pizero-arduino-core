@@ -64,9 +64,11 @@ git clone https://github.com/danix762/pizero-arduino-core.git ~/Arduino/hardware
 If the destination already exists and is not empty, do not blindly clone over it. Move your old
 copy aside or update it with Git if it is already a clone.
 
-For a release ZIP instead, extract the release into `~/Arduino/hardware/pizero/` so that its
-`bcm2835` directory has the layout shown above. Avoid an extra nested directory such as
-`bcm2835/bcm2835/boards.txt`.
+For the packaged release instead, download
+[`pizero-arduino-core-0.2.0-alpha.zip`](https://github.com/danix762/pizero-arduino-core/releases/tag/v0.2.0-alpha)
+and extract it into `~/Arduino/hardware/pizero/`. The archive contains one top-level `bcm2835`
+directory, producing `~/Arduino/hardware/pizero/bcm2835/boards.txt` as shown above. Avoid an extra
+nested directory such as `bcm2835/bcm2835/boards.txt`.
 
 Check the installation:
 

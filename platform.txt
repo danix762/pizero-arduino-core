@@ -1,6 +1,6 @@
 # Raspberry Pi Zero (BCM2835) Arduino Core
 name=Raspberry Pi Zero Boards
-version=0.1.0
+version=0.2.0
 
 # Toolchain
 compiler.path=/usr/bin/

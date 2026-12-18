@@ -11,9 +11,12 @@ or scheduler underneath your sketch. Once a compatible core is running, the defa
 service verifies and activates new kernels while preserving a backup. SD-card upload remains
 available for first-time setup and recovery.
 
-> **Project status: early alpha (`0.1.0`).** Development and testing have primarily been on one
-> original Pi Zero by one person. Start with the examples, expect missing Arduino APIs, and back
+> **Project status: early alpha (`0.2.0-alpha`).** Development and testing have primarily been on
+> one original Pi Zero by one person. Start with the examples, expect missing Arduino APIs, and back
 > up important SD-card data. Pi Zero W and Pi Zero 2 W are not validated.
+>
+> **Current release:** [`v0.2.0-alpha`](https://github.com/danix762/pizero-arduino-core/releases/tag/v0.2.0-alpha)
+> ([release notes](RELEASE_NOTES.md)).
 
 ## Documentation
 
