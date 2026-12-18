@@ -67,7 +67,8 @@ be exactly:
 ```
 
 Do not put the clip on `PIZEROBOOT`, and do not put it in a subdirectory unless you also change
-the path in the example.
+the path in the example. If the card is still in the Pi, you can copy it through the host file
+manager using [USB Drive mode](usb-drive.md); eject it there before returning to video playback.
 
 ## 3. Run the example
 

@@ -38,7 +38,7 @@ enum { REPORT_ID_KEYBOARD = 1, REPORT_ID_MOUSE = 2 };
 
 static uint8_t  hid_report[128];
 static uint16_t hid_report_len = 0;
-static uint8_t  cfg_desc[128];
+static uint8_t  cfg_desc[256];
 static bool     built = false;
 
 static void put(uint8_t **p, const uint8_t *src, uint16_t n) { while (n--) *(*p)++ = *src++; }
@@ -53,7 +53,7 @@ static void build_descriptors(void) {
     hid_report_len = (uint16_t)(r - hid_report);
 
     bool hid = hid_report_len > 0;
-    uint8_t itf_total = 2 + (hid ? 1 : 0);
+    uint8_t itf_total = 2 + (hid ? 1 : 0) + 1; // CDC + optional HID + MSC
 
     uint8_t *p = cfg_desc;
     uint8_t *start = p;
@@ -73,6 +73,13 @@ static void build_descriptors(void) {
     // HID (use 0x83)
     if (hid) {
         const uint8_t d[] = { TUD_HID_DESCRIPTOR(2, 5, HID_ITF_PROTOCOL_NONE, hid_report_len, 0x83, 8, 1) };
+        put(&p, d, sizeof d);
+    }
+
+    // MSC: raw SD access is reported as "not ready" until UsbDrive::begin().
+    {
+        const uint8_t interfaceNumber = 2 + (hid ? 1 : 0);
+        const uint8_t d[] = { TUD_MSC_DESCRIPTOR(interfaceNumber, 6, 0x04, 0x84, 64) };
         put(&p, d, sizeof d);
     }
 
@@ -113,7 +120,9 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
 //--------------------------------------------------------------------+
 // String descriptors
 //--------------------------------------------------------------------+
-static char const *string_desc[] = { "", "PiZero", "PiZero CDC", "000001", "CDC", "PiZero HID" };
+static char const *string_desc[] = {
+    "", "PiZero", "PiZero CDC+MSC", "000001", "CDC", "PiZero HID", "PiZero SD"
+};
 static uint16_t desc_str_buf[32];
 
 uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {

@@ -1,6 +1,8 @@
 #ifndef USB_STAGING_DAEMON_H
 #define USB_STAGING_DAEMON_H
 
+#include <stdbool.h>
+
 // Cooperative USB kernel upload service. Enabled by default; compile the core
 // with -DUSB_KERNEL_STAGING_ENABLE=0 to disable protocol handling.
 #ifndef USB_KERNEL_STAGING_ENABLE
@@ -19,6 +21,7 @@ extern "C" {
 
 // Called from main() and delay(). Only PIZERO_ protocol input is consumed.
 void usb_kernel_staging_service(void);
+bool usb_kernel_staging_busy(void);
 
 #ifdef __cplusplus
 }

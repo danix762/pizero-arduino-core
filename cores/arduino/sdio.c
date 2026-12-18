@@ -88,6 +88,7 @@
 // SD commands
 #define CMD0   0
 #define CMD2   2
+#define CMD9   9
 #define CMD3   3
 #define CMD7   7
 #define CMD8   8
@@ -117,6 +118,7 @@ static uint32_t sd_rca = 0;
 static bool     sd_ready = false;
 static bool     sd_hc = false;          // high-capacity: block addressing
 static uint32_t sd_base_clock = SD_BASE_CLOCK_HZ;
+static uint32_t sd_blocks = 0;          // capacity from CSD, for raw USB drive mode
 
 static void LOG(const char *m, uint32_t v) { if (sd_log) sd_log(m, v); }
 
@@ -290,6 +292,80 @@ static int sd_app_cmd(uint32_t acmd, uint32_t flags, uint32_t arg, uint32_t *res
     return sd_cmd(acmd, flags, arg, resp);
 }
 
+static void sd_read_csd_capacity(void) {
+    uint32_t csd[4] = {0};
+    if (sd_cmd(CMD9, R2, sd_rca << 16, csd) != SD_OK) {
+        LOG("CSD read failed", 0);
+        return;
+    }
+
+    LOG("CSD0", csd[0]);
+    LOG("CSD1", csd[1]);
+    LOG("CSD2", csd[2]);
+    LOG("CSD3", csd[3]);
+    const uint32_t version = csd[3] >> 30;
+    LOG("CSD version", version);
+    uint64_t sectors = 0;
+    if (version == 1) {
+        // CSD v2: C_SIZE is bits 69..48. Capacity is (C_SIZE+1) * 512 KiB.
+        const uint32_t cSize = ((csd[2] & 0x3Fu) << 16) | (csd[1] >> 16);
+        sectors = ((uint64_t)cSize + 1u) * 1024u;
+    } else if (version == 0) {
+        // CSD v1: capacity = (C_SIZE+1) * 2^(C_SIZE_MULT+2) * 2^READ_BL_LEN.
+        const uint32_t cSize = ((csd[2] & 0x3FFu) << 2) | ((csd[1] >> 30) & 3u);
+        const uint32_t mult = (csd[1] >> 15) & 7u;
+        const uint32_t readBlLen = (csd[2] >> 12) & 0x0Fu;
+        if (readBlLen < 9 || readBlLen > 11) {
+            LOG("CSD v1 fields invalid", 0);
+            return;
+        }
+        sectors = ((uint64_t)cSize + 1u) * (1UL << (mult + 2u)) *
+                  ((1UL << readBlLen) / 512u);
+    } else {
+        LOG("CSD version unsupported", version);
+        return;
+    }
+
+    // The public API uses a 32-bit block count. Saturate rather than wrap at 2^32.
+    sd_blocks = (sectors > 0xFFFFFFFFULL) ? 0xFFFFFFFFUL : (uint32_t)sectors;
+    LOG("sectors", sd_blocks);
+}
+
+uint32_t sd_sector_count(void) {
+    return sd_blocks;
+}
+
+static void sd_infer_capacity_from_mbr(void) {
+    if (sd_blocks) return;
+
+    uint8_t mbr[512];
+    if (sd_read_sector(0, mbr) != SD_OK) {
+        LOG("MBR capacity read failed", 0);
+        return;
+    }
+    if (mbr[510] != 0x55 || mbr[511] != 0xAA) {
+        LOG("MBR signature missing", 0);
+        return;
+    }
+
+    uint64_t endSector = 0;
+    for (uint8_t i = 0; i < 4; ++i) {
+        const uint8_t *entry = mbr + 446 + i * 16;
+        if (entry[4] == 0) continue;
+        const uint32_t start = (uint32_t)entry[8] | ((uint32_t)entry[9] << 8) |
+                               ((uint32_t)entry[10] << 16) | ((uint32_t)entry[11] << 24);
+        const uint32_t length = (uint32_t)entry[12] | ((uint32_t)entry[13] << 8) |
+                                ((uint32_t)entry[14] << 16) | ((uint32_t)entry[15] << 24);
+        const uint64_t end = (uint64_t)start + length;
+        if (length && end > endSector) endSector = end;
+    }
+
+    if (endSector) {
+        sd_blocks = (endSector > 0xFFFFFFFFULL) ? 0xFFFFFFFFUL : (uint32_t)endSector;
+        LOG("sectors from MBR", sd_blocks);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Init
 // ---------------------------------------------------------------------------
@@ -298,6 +374,7 @@ int sd_init(void) {
     sd_ready = false;
     sd_hc = false;
     sd_rca = 0;
+    sd_blocks = 0;
 
     sd_base_clock = mbox_get_clock_rate(MBOX_CLK_EMMC);
     if (sd_base_clock == 0) sd_base_clock = SD_BASE_CLOCK_HZ;
@@ -396,6 +473,12 @@ int sd_init(void) {
     if (sd_set_clock(SD_RUN_CLOCK_HZ) != SD_OK) return -19;
 
     sd_ready = true;
+
+    // Capacity is only required for raw USB drive mode. Probe CSD first, then
+    // use the last MBR partition end as a fallback once reads are available.
+    sd_read_csd_capacity();
+    sd_infer_capacity_from_mbr();
+
     LOG("init done", 0);
     return SD_OK;
 }

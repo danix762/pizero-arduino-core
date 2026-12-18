@@ -21,6 +21,8 @@ int sd_init(void);
 int sd_read_sector(uint32_t sector, uint8_t *buffer);
 int sd_write_sector(uint32_t sector, const uint8_t *buffer);
 int sd_read_sectors(uint32_t sector, uint8_t *buffer, uint32_t count);
+// Total 512-byte sectors reported by the card CSD, or 0 if unknown.
+uint32_t sd_sector_count(void);
 
 
 #ifdef __cplusplus

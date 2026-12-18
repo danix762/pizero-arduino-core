@@ -145,6 +145,17 @@ continue.
 See [SD cards and FatFs](sd-card.md) for working mount/read/write examples. Back up the card before
 testing writes.
 
+## USB Drive does not appear or mount
+
+- Boot **File → Examples → BCM2835Extras → UsbDrive** and confirm its ready message over serial.
+- Wait for `PiZero CDC+MSC` / `PiZero SD` enumeration and check the host USB/system log.
+- Do not use FatFs, video playback, or kernel upload while raw drive mode is active.
+- Eject both partitions on the host before uploading or powering off; closing the file manager is
+  not necessarily an eject.
+- If the drive was ejected or initialization failed, reboot the example before retrying.
+
+See [USB Drive mode](usb-drive.md) for the exclusive-access rules and file-manager workflow.
+
 ## Video does not play
 
 Check in this order:

@@ -1,5 +1,6 @@
 #include "UsbKernelStaging.h"
 #include "usb_staging.h"
+#include "usb_drive.h"
 
 #include "Arduino.h"
 #include "USBSerial.h"
@@ -17,6 +18,14 @@ UsbKernelStaging coreStaging;
 extern "C" void usb_kernel_staging_service(void) {
 #if USB_KERNEL_STAGING_ENABLE
     coreStaging.loop();
+#endif
+}
+
+extern "C" bool usb_kernel_staging_busy(void) {
+#if USB_KERNEL_STAGING_ENABLE
+    return coreStaging.busy() || coreStaging.resetPending();
+#else
+    return false;
 #endif
 }
 
@@ -131,6 +140,10 @@ void UsbKernelStaging::abortTransfer(bool notify) {
 }
 
 void UsbKernelStaging::startTransfer(const char *arguments) {
+    if (usb_drive_active()) {
+        fail("usb_drive_active");
+        return;
+    }
     if (state_ == StateReceiving) {
         fail("busy");
         return;

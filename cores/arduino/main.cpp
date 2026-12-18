@@ -4,6 +4,7 @@
 #include "irq.h"
 #include "usb_bg.h"
 #include "usb_staging.h"
+#include "usb_drive.h"
 
 extern "C" {
     typedef void (*ctor_fn)(void);
@@ -28,6 +29,7 @@ int main(void) {
     setup();
     while (1) {
         usb_service_main();       // no-op if USB_MAIN_SERVICE is 0
+        usb_drive_service();
         usb_kernel_staging_service();
         loop();
     }

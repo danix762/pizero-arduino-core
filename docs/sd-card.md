@@ -133,6 +133,13 @@ If several Pi boot cards are mounted, the uploader can choose the first matching
 unmount cards you are not using. Do not store `config.txt` on `PIZERODATA`; that can make a data
 partition look like a boot volume to the simple uploader.
 
+## Browse the card without a card reader
+
+The [USB Drive mode guide](usb-drive.md) explains how the `UsbDrive` example exposes both
+partitions to a normal host file manager over USB Mass Storage. This is convenient for copying
+`test.h264` and other files without removing the card, but it is exclusive raw access: never use
+FatFs or video playback at the same time, and always eject on the host before USB upload.
+
 ## FatFs paths and mounting
 
 The core uses [FatFs](http://elm-chan.org/fsw/ff/00index_e.html) directly. There is no Arduino

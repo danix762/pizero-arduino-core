@@ -2,6 +2,7 @@
 #include "usb/usb_core.h"
 #include "usb_bg.h"
 #include "usb_staging.h"
+#include "usb_drive.h"
 
 #define GPIO_BASE  0x20200000UL
 #define GPFSEL0    (*(volatile unsigned int *)(GPIO_BASE + 0x00))
@@ -94,6 +95,7 @@ void delay(unsigned long ms) {
     unsigned long start = millis();
     while (millis() - start < ms) {
         usb_service_main();    // no-op once the ticker owns USB
+        usb_drive_service();
         usb_kernel_staging_service();
     }
 }

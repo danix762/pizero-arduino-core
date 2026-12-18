@@ -176,6 +176,8 @@ known good kernel through the **SD Card (recovery/first upload)** upload method.
 - **pyserial missing:** install the package listed above in the same Python environment used by
   the IDE upload command.
 - **Mount/open error:** check partition 1 and the SD card. The upload service needs FatFs volume `0:`.
+- **`usb_drive_active` error:** eject/unmount the raw drive in the host file manager first. The
+  lockout prevents USB Mass Storage and FatFs from writing the card concurrently.
 - **Retries/timeouts:** try a known data cable and `--timeout 15 --retries 6`.
 - **Read-back mismatch:** do not reboot into a new image or rename files manually. Retry with a
   known-good card and record both CRC values.

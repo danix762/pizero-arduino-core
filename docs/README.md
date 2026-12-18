@@ -16,7 +16,9 @@ If this is your first time using the core, follow the guides in this order:
 4. **[H.264 video](video.md)** — optional experimental VideoCore decoding and rendering.
 5. **[USB kernel upload](usb-kernel-staging.md)** — default background USB uploads with SD
    read-back verification, backup, activation, and automatic reset.
-6. **[Troubleshooting](troubleshooting.md)** — what to check when the IDE, card, USB, SD, or video
+6. **[USB Drive mode](usb-drive.md)** — mount the SD card in a host file manager over USB, with
+   exclusive raw-access and eject rules.
+7. **[Troubleshooting](troubleshooting.md)** — what to check when the IDE, card, USB, SD, or video
    does not work.
 
 ## What “bare metal” means here
@@ -74,6 +76,7 @@ In the Arduino IDE, look under **File → Examples → BCM2835Extras**:
 | **GpclkLoopback** | Exercise general-purpose clock output | One jumper, as described in the sketch |
 | **VideoPlayback** | Decode and display `1:/test.h264` repeatedly | HDMI display and second SD partition |
 | **KernelStaging** | Check the default background USB upload service | USB serial and host Python/pyserial |
+| **UsbDrive** | Mount `PIZEROBOOT` and `PIZERODATA` in the host file manager | USB data cable; exclusive SD access |
 
 The Blink sketch in [Getting started](getting-started.md) needs no external wiring because it uses
 the Pi Zero's on-board activity LED.

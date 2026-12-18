@@ -26,6 +26,7 @@ installation, card formatting, boot firmware, the first upload, Blink, and USB s
 | [Getting started](docs/getting-started.md) | Complete first-time installation and first sketch |
 | [SD cards and FatFs](docs/sd-card.md) | Safe formatter, two partitions, firmware, upload workflow, file read/write |
 | [USB kernel upload](docs/usb-kernel-staging.md) | Default background USB upload, SD read-back verification, backup, and activation |
+| [USB Drive mode](docs/usb-drive.md) | Browse and copy SD files from the host file manager over USB Mass Storage |
 | [Pins and peripherals](docs/peripherals.md) | Pin map, 3.3 V safety, GPIO, PWM, UART, I2C, SPI, USB, Display, extras |
 | [H.264 video](docs/video.md) | `ffmpeg` conversion, `VideoPlayback`, `VideoPlayer`, callbacks, limitations |
 | [Troubleshooting](docs/troubleshooting.md) | IDE, compiler, formatter, upload, boot, USB, SD, video, and wiring failures |
@@ -45,6 +46,7 @@ Releases and release notes are on the
 | SD card with FatFs | Read/write enabled; reads partly tested, writes lightly tested |
 | USB device: `Serial`, `Keyboard`, `Mouse` | Tested |
 | USB kernel upload | Tested on Pi Zero; enabled by default; read-back CRC verification, backup, activation, automatic reset |
+| USB Drive mode (`UsbDrive`) | Experimental host file-manager access to both SD partitions; exclusive raw access |
 | Background USB service (`USB_BG_ENABLE`) | 1 kHz interrupt-driven TinyUSB service enabled by default; main service also on |
 | `Display` framebuffer drawing and text | Available; rotation/inversion/custom fonts are incomplete |
 | H.264 `VideoPlayer` | New and experimental; hardware decoding and rendering |
@@ -143,6 +145,7 @@ Look under **File → Examples → BCM2835Extras**:
 - **GpclkLoopback** — general-purpose clock test using one jumper as described in the sketch
 - **VideoPlayback** — experimental hardware playback of `1:/test.h264` on an HDMI display
 - **KernelStaging** — check the default background USB upload service and serial-input passthrough
+- **UsbDrive** — expose both SD partitions to the host file manager with exclusive raw access
 
 ## Repository map
 
